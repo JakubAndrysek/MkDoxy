@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+from collections import Counter
 from xml.etree import ElementTree
 from xml.etree.ElementTree import Element as Element
 
@@ -302,6 +303,39 @@ class Node:
             for child in self._children
             if child._visibility == visibility and child._kind in kinds and child._static == static
         ]
+
+    def _grouped_namespace_members(self) -> list["Node"]:
+        if not self.is_namespace or self.code_language != "C++":
+            return []
+
+        kinds = (Kind.FUNCTION, Kind.ENUM)
+        seen = {child.refid for child in self.children}
+        group_anchors = {}
+        members = []
+        for reference in self._xml.findall("sectiondef/member[@refid]"):
+            refid = reference.attrib["refid"]
+            kind = Kind.from_str(reference.get("kind"))
+            if kind not in kinds or refid in seen:
+                continue
+            seen.add(refid)
+            try:
+                member = self._cache.get(refid)
+            except IndexError:
+                continue
+
+            group = member.parent
+            if member.kind != kind or group is None or not group.is_group or member._visibility != Visibility.PUBLIC:
+                continue
+            if group.refid not in group_anchors:
+                group_anchors[group.refid] = Counter(
+                    child.anchor
+                    for child in group.children
+                    if child.kind in kinds and child._visibility in (Visibility.PUBLIC, Visibility.PROTECTED)
+                )
+            # Existing group pages can give overloads the same member URL.
+            if group_anchors[group.refid][member.anchor] == 1:
+                members.append(member)
+        return members
 
     @property
     def is_static(self) -> bool:
