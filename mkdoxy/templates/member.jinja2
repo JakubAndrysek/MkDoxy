@@ -67,6 +67,18 @@ Inherited by the following classes:
 
 {{ templateMemTab.render({'config': {"":""}, 'node': node, 'parent': None, 'title': 'Macros', 'visibility': 'public', 'kinds': ['define'], 'static': False}) }}
 
+{%- if node.is_namespace -%}
+{%- set grouped_members = node._grouped_namespace_members() -%}
+{%- if grouped_members %}
+
+## Grouped members
+
+{% for member in grouped_members -%}
+- {{member.kind.value}} [{{member.name_short}}]({{member.url}}){% if member.is_function %} {{member.params}}{% endif %}
+{% endfor %}
+{%- endif -%}
+{%- endif -%}
+
 {%- if node.has_details %}
 ## Detailed Description
 
