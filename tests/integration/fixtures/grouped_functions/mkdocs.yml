@@ -1,0 +1,12 @@
+site_name: Grouped function snippets
+plugins:
+  - mkdoxy:
+      projects:
+        api:
+          src-dirs: src
+          full-doc: true
+          doxy-cfg:
+            FILE_PATTERNS: '*.h'
+            EXTRACT_ALL: true
+      save-api: generated
+      ignore-errors: false

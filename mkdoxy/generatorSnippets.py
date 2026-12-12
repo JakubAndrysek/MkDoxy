@@ -52,9 +52,9 @@ class GeneratorSnippets:
             "file.list": self.doxyFileList,
         }
 
-        # fix absolute path
-        path = pathlib.PurePath(self.page.url).parts
-        self.pageUrlPrefix = "".join("../" for _ in range(len(path) - 1))
+        # MkDocs resolves snippet links relative to the Markdown source. The
+        # published URL of a nested index page no longer includes its filename.
+        self.pageUrlPrefix = "../" * len(pathlib.PurePath(self.page.file.src_path).parent.parts)
 
     def generate(self):
         if self.is_doxy_inactive(self.config):

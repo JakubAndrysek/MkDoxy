@@ -37,6 +37,8 @@ class Finder:
                 return findParent
             else:
                 members = recursive_find(findParent.children, memberKind)
+                if parentKind == Kind.NAMESPACE and memberKind == Kind.FUNCTION:
+                    members.extend(findParent.grouped_functions)
                 if members:
                     for member in members:
                         if self._normalize(memberName) in self._normalize(member.name_params):
@@ -58,7 +60,12 @@ class Finder:
         return self._doxyMemberInParent(project, namespace, Kind.NAMESPACE, functionName, Kind.FUNCTION)
 
     def doxyFunction(self, project, functionName: str):
-        functions = recursive_find_with_parent(self.doxygen[project].files.children, [Kind.FUNCTION], [Kind.FILE])
+        files = self.doxygen[project].files.children
+        functions = recursive_find_with_parent(files, [Kind.FUNCTION], [Kind.FILE])
+        # Follow only file references: a group can also contain namespace functions
+        # with identical signatures. Keep the definitions on their original group.
+        for file in recursive_find_with_parent(files, [Kind.FILE], [Kind.ROOT, Kind.DIR]):
+            functions.extend(file.grouped_functions)
         if functions:
             for function in functions:
                 if self._normalize(functionName) == self._normalize(function.name_params):

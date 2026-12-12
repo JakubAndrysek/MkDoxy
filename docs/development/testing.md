@@ -62,6 +62,15 @@ unannotated parameter in the rendered HTML.
 Directions render before parameter names as `[in]`, `[out]` and `[in/out]`; an
 unannotated parameter keeps its existing output. These are normal assertions, without expected-failure marks.
 
+### Grouped functions
+
+The `grouped_functions` fixture puts an overload and a namespace function
+with the same name as a global function into one Doxygen group. The
+`function` and `namespace.function` snippets must resolve the signature in
+the requested scope without moving definitions off the group page. The
+global snippet also links to a type from a nested `index.md` with both
+directory and flat URLs.
+
 ### Navigation
 
 The `navigation` fixture covers nested namespaces and classes, nested groups,

@@ -435,6 +435,21 @@ class Node:
         return f"{type} {name}{params}" if params else self.name_long
 
     @property
+    def grouped_functions(self) -> list["Node"]:
+        """Resolve function references only after all group definitions have been loaded."""
+        if self._xml is None:
+            return []
+        functions = []
+        for member in self._xml.findall("sectiondef/member[@kind='function']"):
+            try:
+                target = self._cache.get(member.get("refid"))
+            except IndexError:
+                continue
+            if target.kind == Kind.FUNCTION and target.parent.is_group:
+                functions.append(target)
+        return functions
+
+    @property
     def title(self) -> str:
         return self._title
 
