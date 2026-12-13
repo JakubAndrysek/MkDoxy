@@ -98,5 +98,8 @@ def test_grouped_parameter_names(directions: BuiltProject) -> None:
 
     markdown = directions.markdown("classDirectionExample.md")
     html = directions.html("api/classDirectionExample/index.html")
-    assert "[in] `x`, [in] `y` Coordinates to translate." in markdown
-    assert "[in] <code>x</code>, [in] <code>y</code> Coordinates to translate." in html
+    description = "Coordinates to translate."
+    assert f"[in] `x`, [in] `y` {description}" in markdown
+    assert f"[in] <code>x</code>, [in] <code>y</code> {description}" in html
+    assert markdown.count(description) == 1
+    assert html.count(description) == 1
