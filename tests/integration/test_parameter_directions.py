@@ -44,7 +44,7 @@ def test_parameter_documentation(directions: BuiltProject) -> None:
     for xml in directions.xml_dir.glob("*.xml"):
         for node in ElementTree.parse(xml).findall(".//parametername"):
             parameters[node.text] = node.get("direction")
-    assert parameters == {"source": "in", "destination": "out", "state": "inout", "plain": None}
+    assert parameters == {"source": "in", "destination": "out", "state": "inout", "plain": None, "x": "in", "y": "in"}
 
     markdown = directions.markdown("classDirectionExample.md")
     html = directions.html("api/classDirectionExample/index.html")
@@ -89,3 +89,14 @@ def test_parameter_directions_in_method_snippet(directions: BuiltProject) -> Non
         assert f"<code>{name}</code> {description}" in html
     assert "<code>plain</code> Value without a direction annotation." in html
     assert not re.search(r"\[(?:in|out|in/out)\]\s+plain\b", text)
+
+
+def test_grouped_parameter_names(directions: BuiltProject) -> None:
+    xml = ElementTree.parse(directions.xml_dir / "classDirectionExample.xml")
+    groups = xml.findall(".//parameternamelist")
+    assert any([name.text for name in group.findall("parametername")] == ["x", "y"] for group in groups)
+
+    markdown = directions.markdown("classDirectionExample.md")
+    html = directions.html("api/classDirectionExample/index.html")
+    assert "[in] `x`, [in] `y` Coordinates to translate." in markdown
+    assert "[in] <code>x</code>, [in] <code>y</code> Coordinates to translate." in html

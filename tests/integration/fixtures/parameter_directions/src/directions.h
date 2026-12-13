@@ -9,4 +9,10 @@ public:
      * @param plain Value without a direction annotation.
      */
     void transform(int source, int &destination, int &state, int plain);
+
+    /**
+     * Translate a point.
+     * @param[in] x,y Coordinates to translate.
+     */
+    void translate(int x, int y);
 };
