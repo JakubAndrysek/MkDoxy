@@ -1,9 +1,9 @@
 """The root README is also exposed as docs/README.md and on PyPI."""
 
-import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 
 @pytest.mark.parametrize(
@@ -19,5 +19,8 @@ import pytest
 def test_feature_guides(label, target):
     root = Path(__file__).resolve().parents[1]
     readme = (root / "README.md").read_text(encoding="utf-8")
-    site = re.search(r"^site_url: (.+)$", (root / "mkdocs.yml").read_text(encoding="utf-8"), re.MULTILINE)
-    assert f"[{label}]({site[1]}{target})" in readme
+    config = (root / "mkdocs.yml").read_text(encoding="utf-8")
+    # Other settings use MkDocs-specific YAML tags.
+    site_line = next(line for line in config.splitlines() if line.startswith("site_url:"))
+    site_url = yaml.safe_load(site_line)["site_url"]
+    assert f"[{label}]({site_url}{target})" in readme
