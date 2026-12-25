@@ -125,3 +125,34 @@ def test_page_and_group_titles_cannot_add_navigation_links(build_project: Projec
     assert not any("example.com/unintended" in href for href, _ in parser.hrefs)
     assert (project.root / "site/api/overview/index.html").is_file()
     assert (project.root / "site/api/group__top__module/index.html").is_file()
+
+
+@pytest.mark.parametrize(
+    "setting, visible", [(None, True), (False, False), ("NO", False), ("YES", True), ("NO # hide", False)]
+)
+def test_class_footer_respects_show_used_files(
+    build_project: ProjectBuilder, setting: str | bool | None, visible: bool
+) -> None:
+    def prepare(root: Path) -> None:
+        snippet = root / "docs/snippet.md"
+        snippet.write_text("# Test\n\n::: doxy.api.class\nname: outer::inner::Container\n", encoding="utf-8")
+        if setting is None:
+            return
+        path = root / "mkdocs.yml"
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+        config["plugins"][0]["mkdoxy"]["projects"]["api"]["doxy-cfg"]["SHOW_USED_FILES"] = setting
+        path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    project = build_project("navigation", prepare=prepare)
+    index = ElementTree.parse(project.xml_dir / "index.xml")
+    container = index.find("compound[name='outer::inner::Container']")
+    assert container is not None
+    refid = container.attrib["refid"]
+    footer = "The documentation for this class was generated from the following file"
+    for page in (
+        project.markdown(f"{refid}.md"),
+        project.html(f"api/{refid}/index.html"),
+        project.html("snippet/index.html"),
+    ):
+        assert "ClassMode" in page
+        assert (footer in page) is visible

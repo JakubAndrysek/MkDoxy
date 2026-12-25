@@ -103,7 +103,7 @@ Inherited by the following classes:
 {%- endif %}
 
 ------------------------------
-{% if node.has_location -%}
+{% if node.has_location and node.project.show_used_files -%}
 The documentation for this class was generated from the following file `{{node.location}}`
 {%- endif %}
 

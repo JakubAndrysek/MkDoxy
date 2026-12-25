@@ -2,6 +2,8 @@ import logging
 import os
 from xml.etree import ElementTree
 
+from defusedxml import ElementTree as SafeElementTree
+
 from mkdoxy.cache import Cache
 from mkdoxy.constants import Kind, Visibility
 from mkdoxy.node import Node
@@ -21,6 +23,17 @@ class Doxygen:
 
         self.parser = parser
         self.ctx = ProjectContext(cache)
+
+        # Use Doxygen's resolved setting so custom Doxyfiles and YAML overrides agree.
+        config_path = os.path.join(index_path, "Doxyfile.xml")
+        try:
+            config = SafeElementTree.parse(config_path)
+        except FileNotFoundError:
+            pass  # The XML index can be used without this optional file.
+        except (OSError, ElementTree.ParseError, LookupError, ValueError) as error:
+            log.warning("Cannot read %s, keeping the default file footer: %s", config_path, error)
+        else:
+            self.ctx.show_used_files = config.findtext("option[@id='SHOW_USED_FILES']/value") != "NO"
 
         self.root = Node("root", None, self.ctx, self.parser, None)
         self.groups = Node("root", None, self.ctx, self.parser, None)
