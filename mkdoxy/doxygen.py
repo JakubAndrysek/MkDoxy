@@ -2,6 +2,8 @@ import logging
 import os
 from xml.etree import ElementTree
 
+from defusedxml import ElementTree as SafeElementTree
+
 from mkdoxy.cache import Cache
 from mkdoxy.constants import Kind, Visibility
 from mkdoxy.node import Node
@@ -25,7 +27,7 @@ class Doxygen:
         # Use Doxygen's resolved setting so custom Doxyfiles and YAML overrides agree.
         config_path = os.path.join(index_path, "Doxyfile.xml")
         try:
-            config = ElementTree.parse(config_path)
+            config = SafeElementTree.parse(config_path)
         except FileNotFoundError:
             pass  # The XML index can be used without this optional file.
         except (OSError, ElementTree.ParseError, LookupError, ValueError) as error:

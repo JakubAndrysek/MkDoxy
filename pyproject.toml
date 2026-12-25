@@ -24,7 +24,7 @@ classifiers = [
     "Programming Language :: Python :: 3.15",
     "Operating System :: OS Independent",
 ]
-dependencies = ["mkdocs"]
+dependencies = ["defusedxml>=0.7.1", "mkdocs"]
 
 [project.urls]
 Homepage = "https://github.com/JakubAndrysek/MkDoxy"

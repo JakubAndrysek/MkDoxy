@@ -54,6 +54,7 @@ def test_wheel_builds_from_sdist(tmp_path: Path) -> None:
         assert metadata["Name"] == "mkdoxy"
         requirements = [Requirement(value) for value in metadata.get_all("Requires-Dist", [])]
         assert any(value.name == "mkdocs" and value.marker is None for value in requirements)
+        assert any(value.name == "defusedxml" and value.marker is None for value in requirements)
         supported = SpecifierSet(metadata["Requires-Python"])
         assert "3.9" not in supported
         assert all(f"3.{minor}" in supported for minor in range(10, 16))
