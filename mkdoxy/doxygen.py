@@ -24,8 +24,13 @@ class Doxygen:
 
         # Use Doxygen's resolved setting so custom Doxyfiles and YAML overrides agree.
         config_path = os.path.join(index_path, "Doxyfile.xml")
-        if os.path.isfile(config_path):
+        try:
             config = ElementTree.parse(config_path)
+        except FileNotFoundError:
+            pass  # The XML index can be used without this optional file.
+        except (OSError, ElementTree.ParseError, LookupError, ValueError) as error:
+            log.warning("Cannot read %s, keeping the default file footer: %s", config_path, error)
+        else:
             self.ctx.show_used_files = config.findtext("option[@id='SHOW_USED_FILES']/value") != "NO"
 
         self.root = Node("root", None, self.ctx, self.parser, None)
