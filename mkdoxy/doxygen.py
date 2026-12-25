@@ -22,6 +22,12 @@ class Doxygen:
         self.parser = parser
         self.ctx = ProjectContext(cache)
 
+        # Use Doxygen's resolved setting so custom Doxyfiles and YAML overrides agree.
+        config_path = os.path.join(index_path, "Doxyfile.xml")
+        if os.path.isfile(config_path):
+            config = ElementTree.parse(config_path)
+            self.ctx.show_used_files = config.findtext("option[@id='SHOW_USED_FILES']/value") != "NO"
+
         self.root = Node("root", None, self.ctx, self.parser, None)
         self.groups = Node("root", None, self.ctx, self.parser, None)
         self.files = Node("root", None, self.ctx, self.parser, None)
