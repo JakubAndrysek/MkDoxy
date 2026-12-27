@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+from html.entities import html5
 from xml.etree import ElementTree
 from xml.etree.ElementTree import Element as Element
 
@@ -12,6 +13,31 @@ from mkdoxy.utils import split_safe
 from mkdoxy.xml_parser import XmlParser
 
 log: logging.Logger = logging.getLogger("mkdocs")
+
+
+# Doxygen names the element of a special character after its HTML entity, apart
+# from these and from the umlauts (<uumlaut/> for &uuml;).
+ENTITY_NAMES = {"registered": "reg", "trademark": "trade", "tm": "trade", "imaginary": "image"}
+
+
+def _special_character(tag: str) -> str:
+    if tag in {"nonbreakablespace", "linebreak"}:
+        return " "
+    return html5.get(ENTITY_NAMES.get(tag, tag.replace("umlaut", "uml")) + ";", "")
+
+
+def _extract_title(title: Element | None) -> str:
+    """Return the text of a compound title.
+
+    Doxygen 1.19 writes markup into titles, and special characters as empty
+    elements such as <mdash/>. Older versions write plain text.
+    """
+    if title is None:
+        return ""
+    for element in title.iter():
+        if not (element.text or len(element) or element.attrib):
+            element.text = _special_character(element.tag)
+    return "".join(title.itertext()).strip()
 
 
 class Node:
@@ -62,8 +88,7 @@ class Node:
                 log.info(f"Parsing: {self._refid}")
             self._check_for_children()
 
-            title = self._xml.find("title")
-            self._title = title.text if title is not None else self._name
+            self._title = _extract_title(self._xml.find("title")) or self._name
         else:
             self._xml = xml
             self._kind = Kind.from_str(self._xml.get("kind"))
