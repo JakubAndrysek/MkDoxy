@@ -38,13 +38,23 @@ def test_cache_tracks_external_image_changes(tmp_path: Path) -> None:
     assert not runner.checkAndRun()
 
 
-def test_cache_tracks_external_example_changes(tmp_path: Path) -> None:
+@pytest.mark.parametrize("option, linked", [("EXAMPLE_PATH", False), ("example_path", False), ("EXAMPLE_PATH", True)])
+def test_cache_tracks_external_example_changes(tmp_path: Path, option: str, linked: bool) -> None:
     runner, header, _ = make_run(tmp_path)
     examples = tmp_path / "code samples"
     examples.mkdir()
-    runner.doxyCfg["EXAMPLE_PATH"] = f'"{examples}"'
+    runner.doxyCfg[option] = f'"{examples}"'
     runner.doxyCfg["CASE_SENSE_NAMES"] = True
     header.write_text("/** Example.\n * @include sample.cpp\n */\nclass Example {};\n", encoding="utf-8")
+    if linked:
+        runner.doxyCfg["EXAMPLE_RECURSIVE"] = True
+        target = tmp_path / "shared"
+        target.mkdir()
+        try:
+            (examples / "linked").symlink_to(target, target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"Cannot create directory symlink: {exc}")
+        examples = target
     sample = examples / "sample.cpp"
     sample.write_text("int before;\n", encoding="utf-8")
     xml = Path(runner.getOutputFolder()) / "classExample.xml"
@@ -56,6 +66,25 @@ def test_cache_tracks_external_example_changes(tmp_path: Path) -> None:
     assert runner.checkAndRun()
     assert "update" in xml.read_text(encoding="utf-8")
     assert not runner.checkAndRun()
+
+
+def test_cache_retries_when_example_disappears(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runner, _, _ = make_run(tmp_path)
+    examples = tmp_path / "examples"
+    examples.mkdir()
+    runner.doxyCfg["EXAMPLE_PATH"] = str(examples)
+    sample = examples / "sample.cpp"
+    sample.write_text("int before;", encoding="utf-8")
+    original_open = Path.open
+
+    def remove_before_open(path, *args, **kwargs):
+        if path == sample:
+            sample.unlink()
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", remove_before_open)
+    assert runner.checkAndRun()
+    assert not runner.hasChanged()
 
 
 def test_failed_run_is_retried_with_existing_xml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

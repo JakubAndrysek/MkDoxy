@@ -6,7 +6,7 @@ import re
 
 from pathlib import Path, PurePath
 from subprocess import PIPE, Popen
-from typing import Optional
+from typing import Iterable, Iterator, Optional
 
 log: logging.Logger = logging.getLogger("mkdocs")
 
@@ -196,16 +196,49 @@ class DoxygenRun:
         expanded = re.sub(r"\$\((\w+)\)", lambda match: os.environ.get(match.group(1), ""), value)
         return [Path(first or second) for first, second in re.findall(r'"([^"]*)"|(\S+)', expanded) if first or second]
 
+    @staticmethod
+    def _recursive_examples(root: Path, output: Path) -> Iterator[Path]:
+        """Follow example directory links once, including when a link leads back to an ancestor."""
+        visited: set[Path] = set()
+        for directory, subdirs, files in os.walk(root, followlinks=True):
+            folder = Path(directory).resolve()
+            if folder in visited or folder.is_relative_to(output):
+                subdirs.clear()
+                continue
+            visited.add(folder)
+            for name in files:
+                yield folder / name
+
     def _input_hash(self) -> str:
+        try:
+            return self._scan_input_hash()
+        except FileNotFoundError:
+            # A file may disappear between discovery and reading. Retry once with a fresh digest.
+            return self._scan_input_hash()
+
+    def _scan_input_hash(self) -> str:
         digest = hashlib.sha256()
         digest.update(self.dox_dict2str(self.doxyCfg).encode("utf-8"))
         inputs: set[Path] = set()
         roots = self._config_paths(self.doxygenSource)
-        for option in ("IMAGE_PATH", "EXAMPLE_PATH"):
-            roots.extend(self._config_paths(str(self.doxyCfg.get(option, ""))))
+        # Match the uppercase keys and last assignment emitted by dox_dict2str.
+        config = {key.upper(): value for key, value in self.doxyCfg.items()}
+        roots.extend(self._config_paths(str(config.get("IMAGE_PATH", ""))))
+        examples = self._config_paths(str(config.get("EXAMPLE_PATH", "")))
+
+        def enabled(key: str) -> bool:
+            return str(config.get(key, "")).upper() in ("YES", "TRUE", "1")
+
+        follow_examples = (enabled("RECURSIVE") or enabled("EXAMPLE_RECURSIVE")) and not enabled("EXCLUDE_SYMLINKS")
         output = Path(self.tempDoxyFolder).resolve()
-        for root in roots:
-            paths = [root] if root.is_file() else root.rglob("*")
+        for root in roots + examples:
+            paths: Iterable[Path]
+            if root.is_file():
+                paths = [root]
+            elif root in examples and follow_examples:
+                paths = self._recursive_examples(root, output)
+            else:
+                paths = root.rglob("*")
             for path in paths:
                 if path.is_file() and not path.resolve().is_relative_to(output):
                     inputs.add(path.resolve())

@@ -136,9 +136,10 @@ are covered by the image integration tests.
 
 When retaining Doxygen output with `save-api`, `mkdocs build --clean` cleans the
 site directory but does not remove that separate saved cache. The cache tracks
-source files, the project configuration passed to Doxygen and files under `IMAGE_PATH`,
-including image inputs outside `src-dirs`. A failed or interrupted generation
-does not leave a valid cache hash; the next build retries it.
+source files, the project configuration passed to Doxygen and files under
+`IMAGE_PATH` and `EXAMPLE_PATH`, including files outside `src-dirs`. Editing
+an example used by `@include` triggers a rebuild even if the source is unchanged.
+A failed or interrupted generation leaves no valid cache hash, so the next build retries it.
 
 Different assets cannot share one output path: MkDoxy stops the build if a
 generated image conflicts with an existing documentation asset. An identical
