@@ -4,8 +4,12 @@ from types import SimpleNamespace
 import markdown
 import pytest
 
+from mkdoxy.cache import Cache
 from mkdoxy.constants import Kind
+from mkdoxy.doxygen import Doxygen
 from mkdoxy.generatorAuto import GeneratorAuto, generate_link
+from mkdoxy.generatorBase import GeneratorBase
+from mkdoxy.xml_parser import XmlParser
 
 
 def empty_tree():
@@ -106,3 +110,93 @@ def test_generated_link_labels_are_literal_text(title: str) -> None:
     parser.feed(markdown.markdown(generate_link(title, "expected.md")))
     assert parser.hrefs == ["expected.md"]
     assert "".join(parser.text) == " ".join(title.splitlines())
+
+
+def _write_compound_xml(xml_dir, refid: str, kind: str, name: str, title_xml: str, extra: str = "") -> None:
+    (xml_dir / f"{refid}.xml").write_text(
+        f"<doxygen><compounddef id='{refid}' kind='{kind}'>"
+        f"<compoundname>{name}</compoundname>"
+        f"{title_xml}"
+        f"{extra}"
+        "<briefdescription/><detaileddescription/>"
+        "</compounddef></doxygen>",
+        encoding="utf-8",
+    )
+
+
+def test_group_and_page_titles_fallback_and_preserve_inline_text(tmp_path) -> None:
+    xml_dir = tmp_path / "xml"
+    xml_dir.mkdir()
+    groups = [
+        ("group__top_empty", "top_empty", "<title/>", "top_empty"),
+        ("group__parent", "parent", "<title>Parent Group</title>", "Parent Group"),
+        ("group__omitted", "omitted", "", "omitted"),
+        ("group__empty", "empty", "<title/>", "empty"),
+        ("group__whitespace", "whitespace", "<title>   \n  </title>", "whitespace"),
+        ("group__empty_markup", "empty_markup", "<title><bold/></title>", "empty_markup"),
+        (
+            "group__markup",
+            "markup",
+            "<title><computeroutput>alpha</computeroutput> module</title>",
+            "alpha module",
+        ),
+        (
+            "group__mixed",
+            "mixed",
+            "<title>Core <bold>API</bold> helpers</title>",
+            "Core API helpers",
+        ),
+        (
+            "group__ref",
+            "ref",
+            '<title><ref refid="group__parent">Nested</ref> group</title>',
+            "Nested group",
+        ),
+        ("group__space", "space", "<title>Fast<sp/>path</title>", "Fast path"),
+        ("group__nbsp", "nbsp", "<title>Non<nonbreakablespace/>breaking</title>", "Non breaking"),
+    ]
+    nested = [entry for entry in groups if entry[0] not in {"group__top_empty", "group__parent"}]
+    index_entries = [
+        f'<compound refid="{refid}" kind="group"><name>{name}</name></compound>' for refid, name, _, _ in groups
+    ]
+    index_entries.append('<compound refid="empty_page" kind="page"><name>empty_page</name></compound>')
+    (xml_dir / "index.xml").write_text(f"<doxygenindex>{''.join(index_entries)}</doxygenindex>", encoding="utf-8")
+
+    inner = "".join(f'<innergroup refid="{refid}">{name}</innergroup>' for refid, name, _, _ in nested)
+    for refid, name, title_xml, _ in groups:
+        extra = inner if refid == "group__parent" else ""
+        _write_compound_xml(xml_dir, refid, "group", name, title_xml, extra=extra)
+    _write_compound_xml(xml_dir, "empty_page", "page", "empty_page", "<title/>")
+
+    cache = Cache()
+    doxygen = Doxygen(str(xml_dir), parser=XmlParser(cache=cache), cache=cache)
+    generator_base = GeneratorBase()
+    generator = GeneratorAuto(
+        generatorBase=generator_base,
+        tempDoxyDir=str(tmp_path),
+        siteDir=str(tmp_path / "site"),
+        apiPath="api",
+        doxygen=doxygen,
+        useDirectoryUrls=True,
+    )
+
+    generator.summary({})
+    links = (tmp_path / "api" / "links.md").read_text(encoding="utf-8")
+    modules = generator_base.modules(doxygen.groups.children, {})
+    parent = next(node for node in doxygen.groups.children if node.refid == "group__parent")
+    parent_page = generator_base.member(parent, {})
+
+    for refid, _, _, expected_title in groups:
+        node = cache.get(refid)
+        assert node.title == expected_title
+        escaped_label = expected_title.replace("_", "\\_")
+        assert f"[{escaped_label}]({refid}.md)" in links
+        assert f"[**{expected_title}**]({refid}.md)" in modules
+    for refid, _, _, expected_title in nested:
+        assert f"[**{expected_title}**]({refid}.md)" in parent_page
+
+    assert cache.get("empty_page").title == "empty_page"
+    assert "[empty\\_page](empty_page.md)" in links
+    assert "[None](" not in links
+    assert "[**None**](" not in modules
+    assert "[**None**](" not in parent_page

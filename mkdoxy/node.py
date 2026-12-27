@@ -14,6 +14,22 @@ from mkdoxy.xml_parser import XmlParser
 log: logging.Logger = logging.getLogger("mkdocs")
 
 
+def _extract_title(title: Element | None) -> str:
+    if title is None:
+        return ""
+    parts: list[str] = []
+    if title.text:
+        parts.append(title.text)
+    for child in title:
+        if child.tag in {"sp", "nonbreakablespace"}:
+            parts.append(" ")
+        else:
+            parts.append(_extract_title(child))
+        if child.tail:
+            parts.append(child.tail)
+    return "".join(parts)
+
+
 class Node:
     def __init__(
         self,
@@ -62,8 +78,8 @@ class Node:
                 log.info(f"Parsing: {self._refid}")
             self._check_for_children()
 
-            title = self._xml.find("title")
-            self._title = title.text if title is not None else self._name
+            title = _extract_title(self._xml.find("title")).strip()
+            self._title = title or self._name
         else:
             self._xml = xml
             self._kind = Kind.from_str(self._xml.get("kind"))
