@@ -152,7 +152,12 @@ def test_group_and_page_titles_fallback_and_preserve_inline_text(tmp_path) -> No
             '<title><ref refid="group__parent">Nested</ref> group</title>',
             "Nested group",
         ),
-        ("group__space", "space", "<title>Fast<sp/>path</title>", "Fast path"),
+        (
+            "group__characters",
+            "characters",
+            "<title>A <ndash/> B <mdash/> C <copy/> <uumlaut/> <trademark/></title>",
+            "A – B — C © ü ™",
+        ),
         ("group__nbsp", "nbsp", "<title>Non<nonbreakablespace/>breaking</title>", "Non breaking"),
     ]
     nested = [entry for entry in groups if entry[0] not in {"group__top_empty", "group__parent"}]

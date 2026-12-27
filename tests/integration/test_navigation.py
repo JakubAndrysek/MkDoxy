@@ -119,7 +119,8 @@ def test_page_and_group_titles_cannot_add_navigation_links(build_project: Projec
     for refid in ("overview", "group__top__module"):
         # Keep the exact XML title as evidence that Doxygen did not remove it.
         xml = ElementTree.parse(project.xml_dir / f"{refid}.xml")
-        assert xml.findtext("compounddef/title") == title
+        # Doxygen 1.19 marks the URL up, older versions write plain text.
+        assert "".join(xml.find("compounddef/title").itertext()) == title
     parser = _Links()
     parser.feed(project.html("api/links/index.html"))
     assert not any("example.com/unintended" in href for href, _ in parser.hrefs)
