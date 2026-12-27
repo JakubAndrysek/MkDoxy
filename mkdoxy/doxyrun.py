@@ -201,7 +201,8 @@ class DoxygenRun:
         digest.update(self.dox_dict2str(self.doxyCfg).encode("utf-8"))
         inputs: set[Path] = set()
         roots = self._config_paths(self.doxygenSource)
-        roots.extend(self._config_paths(str(self.doxyCfg.get("IMAGE_PATH", ""))))
+        for option in ("IMAGE_PATH", "EXAMPLE_PATH"):
+            roots.extend(self._config_paths(str(self.doxyCfg.get(option, ""))))
         output = Path(self.tempDoxyFolder).resolve()
         for root in roots:
             paths = [root] if root.is_file() else root.rglob("*")
@@ -227,7 +228,7 @@ class DoxygenRun:
             return False
 
     def hasChanged(self) -> bool:
-        """Check source, image and effective configuration inputs without changing the cache."""
+        """Check source, image, example and configuration inputs without changing the cache."""
         return not self._cache_matches(self._input_hash())
 
     def run(self):

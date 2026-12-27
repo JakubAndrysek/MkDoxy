@@ -38,6 +38,26 @@ def test_cache_tracks_external_image_changes(tmp_path: Path) -> None:
     assert not runner.checkAndRun()
 
 
+def test_cache_tracks_external_example_changes(tmp_path: Path) -> None:
+    runner, header, _ = make_run(tmp_path)
+    examples = tmp_path / "code samples"
+    examples.mkdir()
+    runner.doxyCfg["EXAMPLE_PATH"] = f'"{examples}"'
+    runner.doxyCfg["CASE_SENSE_NAMES"] = True
+    header.write_text("/** Example.\n * @include sample.cpp\n */\nclass Example {};\n", encoding="utf-8")
+    sample = examples / "sample.cpp"
+    sample.write_text("int before;\n", encoding="utf-8")
+    xml = Path(runner.getOutputFolder()) / "classExample.xml"
+    assert runner.checkAndRun()
+    assert "before" in xml.read_text(encoding="utf-8")
+    assert not runner.checkAndRun()
+
+    sample.write_text("int update;\n", encoding="utf-8")
+    assert runner.checkAndRun()
+    assert "update" in xml.read_text(encoding="utf-8")
+    assert not runner.checkAndRun()
+
+
 def test_failed_run_is_retried_with_existing_xml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runner, header, _ = make_run(tmp_path)
     assert runner.checkAndRun()
